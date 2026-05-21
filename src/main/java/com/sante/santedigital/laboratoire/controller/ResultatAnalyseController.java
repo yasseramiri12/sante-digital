@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/laboratoire/resultats")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('ADMIN','MEDECIN','PATIENT')")
 public class ResultatAnalyseController {
 
     private final ResultatAnalyseService resultatAnalyseService;
@@ -38,11 +40,13 @@ public class ResultatAnalyseController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','MEDECIN')")
     public ResponseEntity<ResultatAnalyseDTO> createResultat(@Valid @RequestBody ResultatAnalyseDTO resultatDTO) {
         return ResponseEntity.status(HttpStatus.CREATED).body(resultatAnalyseService.createResultat(resultatDTO));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteResultat(@PathVariable Long id) {
         resultatAnalyseService.deleteResultat(id);
         return ResponseEntity.noContent().build();

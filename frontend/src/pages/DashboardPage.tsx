@@ -17,10 +17,52 @@ import type {
   DashboardStats, Consultation, Ordonnance, DemandeAnalyse, Dispensation, ResultatAnalyse,
 } from '../types';
 import { formatDate, formatDateTime, STATUT_ORDONNANCE, STATUT_DEMANDE } from '../utils/formatters';
-import {
-  CONSULTATIONS_CHART_DATA, ORDONNANCE_STATUS_DATA, ANALYSE_TYPE_DATA,
-} from '../data/mockData';
 import { useAuth } from '../contexts/AuthContext';
+
+// ─── Chart helpers ────────────────────────────────────────────────────────────
+const DAY_LABELS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+
+function buildConsultationsChart(consultations: Consultation[]) {
+  const counts: Record<string, number> = {};
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    counts[d.toISOString().slice(0, 10)] = 0;
+  }
+  consultations.forEach(c => {
+    const day = c.dateHeure.slice(0, 10);
+    if (day in counts) counts[day]++;
+  });
+  return Object.entries(counts).map(([date, value]) => ({
+    label: DAY_LABELS[new Date(date).getDay()],
+    value,
+  }));
+}
+
+function buildOrdonnanceStatusChart(ordonnances: Ordonnance[]) {
+  const statusColors: Record<string, string> = {
+    ACTIVE: '#10b981', USED: '#3b82f6', EXPIRED: '#94a3b8', EN_ATTENTE: '#f59e0b',
+  };
+  const statusLabels: Record<string, string> = {
+    ACTIVE: 'Active', USED: 'Utilisée', EXPIRED: 'Expirée', EN_ATTENTE: 'En attente',
+  };
+  const counts: Record<string, number> = {};
+  ordonnances.forEach(o => { counts[o.statut] = (counts[o.statut] ?? 0) + 1; });
+  return Object.entries(counts).map(([statut, value]) => ({
+    name: statusLabels[statut] ?? statut,
+    value,
+    color: statusColors[statut] ?? '#64748b',
+  }));
+}
+
+function buildAnalyseTypeChart(demandes: DemandeAnalyse[]) {
+  const counts: Record<string, number> = {};
+  demandes.forEach(d => { counts[d.typeAnalyse] = (counts[d.typeAnalyse] ?? 0) + 1; });
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([label, value]) => ({ label, value }));
+}
 
 // ─── Admin Dashboard ──────────────────────────────────────────────────────────
 const AdminDashboard: React.FC = () => {
@@ -28,6 +70,9 @@ const AdminDashboard: React.FC = () => {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recentConsultations, setRecentConsultations] = useState<Consultation[]>([]);
   const [activeOrdonnances, setActiveOrdonnances]     = useState<Ordonnance[]>([]);
+  const [consultationsChart, setConsultationsChart]   = useState<{ label: string; value: number }[]>([]);
+  const [ordonnanceChart, setOrdonnanceChart]         = useState<{ name: string; value: number; color: string }[]>([]);
+  const [analyseChart, setAnalyseChart]               = useState<{ label: string; value: number }[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -35,10 +80,14 @@ const AdminDashboard: React.FC = () => {
       dashboardApi.getStats(),
       consultationApi.getAll(),
       ordonnanceApi.getAll(),
-    ]).then(([s, c, o]) => {
+      demandeApi.getAll(),
+    ]).then(([s, c, o, d]) => {
       setStats(s);
       setRecentConsultations(c.slice(-4).reverse());
       setActiveOrdonnances(o.filter(x => x.statut === 'ACTIVE').slice(0, 3));
+      setConsultationsChart(buildConsultationsChart(c));
+      setOrdonnanceChart(buildOrdonnanceStatusChart(o));
+      setAnalyseChart(buildAnalyseTypeChart(d));
       setLoading(false);
     }).catch(() => setLoading(false));
   }, []);
@@ -81,7 +130,7 @@ const AdminDashboard: React.FC = () => {
             <span className="text-xs bg-emerald-100 text-emerald-700 font-medium px-2.5 py-1 rounded-full">+8% vs semaine passée</span>
           </div>
           <ResponsiveContainer width="100%" height={200}>
-            <LineChart data={CONSULTATIONS_CHART_DATA} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
+            <LineChart data={consultationsChart} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
@@ -97,14 +146,14 @@ const AdminDashboard: React.FC = () => {
           </div>
           <ResponsiveContainer width="100%" height={160}>
             <PieChart>
-              <Pie data={ORDONNANCE_STATUS_DATA} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="value" paddingAngle={3}>
-                {ORDONNANCE_STATUS_DATA.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+              <Pie data={ordonnanceChart} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="value" paddingAngle={3}>
+                {ordonnanceChart.map((entry, i) => <Cell key={i} fill={entry.color} />)}
               </Pie>
               <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 11 }} />
             </PieChart>
           </ResponsiveContainer>
           <div className="space-y-1.5 mt-2">
-            {ORDONNANCE_STATUS_DATA.map(item => (
+            {ordonnanceChart.map(item => (
               <div key={item.name} className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full" style={{ background: item.color }} />
@@ -124,7 +173,7 @@ const AdminDashboard: React.FC = () => {
             <p className="text-xs text-slate-400 mt-0.5">Demandes du mois en cours</p>
           </div>
           <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={ANALYSE_TYPE_DATA} margin={{ top: 0, right: 4, bottom: 0, left: -20 }}>
+            <BarChart data={analyseChart} margin={{ top: 0, right: 4, bottom: 0, left: -20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />

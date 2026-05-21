@@ -3,6 +3,8 @@ package com.sante.santedigital.laboratoire.service;
 import com.sante.santedigital.laboratoire.dto.DemandeAnalyseDTO;
 import com.sante.santedigital.laboratoire.model.DemandeAnalyse;
 import com.sante.santedigital.laboratoire.repository.DemandeAnalyseRepository;
+import com.sante.santedigital.shared.exception.BadRequestException;
+import com.sante.santedigital.shared.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -21,44 +23,37 @@ public class DemandeAnalyseService {
 
     public DemandeAnalyseDTO findDemandeById(Long id) {
         return demandeAnalyseRepository.findById(id).map(this::toDTO)
-                .orElseThrow(() -> new RuntimeException("Demande d'analyse non trouvée avec l'ID : " + id));
+                .orElseThrow(() -> new NotFoundException("Demande d'analyse introuvable avec l'id: " + id));
     }
 
     public List<DemandeAnalyseDTO> findDemandesByPatientId(Long patientId) {
-        return demandeAnalyseRepository.findByPatientId(patientId)
-                .stream()
-                .map(this::toDTO)
-                .collect(Collectors.toList());
+        return demandeAnalyseRepository.findByPatientId(patientId).stream()
+                .map(this::toDTO).collect(Collectors.toList());
     }
 
     public List<DemandeAnalyseDTO> findDemandesByStatut(String statut) {
-        return demandeAnalyseRepository.findByStatut(statut)
-                .stream()
-                .map(this::toDTO)
-                .collect(Collectors.toList());
+        return demandeAnalyseRepository.findByStatut(statut).stream()
+                .map(this::toDTO).collect(Collectors.toList());
     }
 
     public DemandeAnalyseDTO createDemande(DemandeAnalyseDTO demandeDTO) {
         DemandeAnalyse demande = toEntity(demandeDTO);
-        DemandeAnalyse savedDemande = demandeAnalyseRepository.save(demande);
-        return toDTO(savedDemande);
+        return toDTO(demandeAnalyseRepository.save(demande));
     }
 
     public DemandeAnalyseDTO updateDemandeStatut(Long id, String statut) {
         DemandeAnalyse demande = demandeAnalyseRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Demande d'analyse non trouvée avec l'ID : " + id));
+                .orElseThrow(() -> new NotFoundException("Demande d'analyse introuvable avec l'id: " + id));
         demande.setStatut(statut);
-        DemandeAnalyse updatedDemande = demandeAnalyseRepository.save(demande);
-        return toDTO(updatedDemande);
+        return toDTO(demandeAnalyseRepository.save(demande));
     }
 
     public void deleteDemande(Long id) {
         if (!demandeAnalyseRepository.existsById(id)) {
-            throw new RuntimeException("Demande d'analyse non trouvée avec l'ID : " + id);
+            throw new NotFoundException("Demande d'analyse introuvable avec l'id: " + id);
         }
         demandeAnalyseRepository.deleteById(id);
     }
-
 
     private DemandeAnalyseDTO toDTO(DemandeAnalyse demande) {
         return DemandeAnalyseDTO.builder()

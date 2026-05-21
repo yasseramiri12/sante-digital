@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -30,16 +31,19 @@ public class PharmacieController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<PharmacieDTO> createPharmacie(@Valid @RequestBody PharmacieDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(pharmacieService.createPharmacie(dto));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<PharmacieDTO> updatePharmacie(@PathVariable Long id, @Valid @RequestBody PharmacieDTO dto) {
         return ResponseEntity.ok(pharmacieService.updatePharmacie(id, dto));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deletePharmacie(@PathVariable Long id) {
         pharmacieService.deletePharmacie(id);
         return ResponseEntity.noContent().build();
@@ -47,31 +51,37 @@ public class PharmacieController {
 
     //Endpoints dispensations
     @GetMapping("/dispensations")
+    @PreAuthorize("hasAnyRole('ADMIN','PHARMACIEN','MEDECIN')")
     public ResponseEntity<List<DispensationDTO>> getAllDispensations() {
         return ResponseEntity.ok(pharmacieService.getAllDispensations());
     }
 
     @GetMapping("/dispensations/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','PHARMACIEN','MEDECIN','PATIENT')")
     public ResponseEntity<DispensationDTO> getDispensationById(@PathVariable Long id) {
         return ResponseEntity.ok(pharmacieService.getDispensationById(id));
     }
 
     @GetMapping("/dispensations/pharmacie/{pharmacieId}")
+    @PreAuthorize("hasAnyRole('ADMIN','PHARMACIEN')")
     public ResponseEntity<List<DispensationDTO>> getDispensationsByPharmacie(@PathVariable Long pharmacieId) {
         return ResponseEntity.ok(pharmacieService.getDispensationsByPharmacie(pharmacieId));
     }
 
     @GetMapping("/dispensations/ordonnance/{ordonnanceId}")
+    @PreAuthorize("hasAnyRole('ADMIN','PHARMACIEN','MEDECIN','PATIENT')")
     public ResponseEntity<DispensationDTO> getDispensationByOrdonnance(@PathVariable Long ordonnanceId) {
         return ResponseEntity.ok(pharmacieService.getDispensationByOrdonnance(ordonnanceId));
     }
 
     @PostMapping("/dispensations")
+    @PreAuthorize("hasAnyRole('ADMIN','PHARMACIEN')")
     public ResponseEntity<DispensationDTO> createDispensation(@Valid @RequestBody DispensationDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(pharmacieService.createDispensation(dto));
     }
 
     @DeleteMapping("/dispensations/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteDispensation(@PathVariable Long id) {
         pharmacieService.deleteDispensation(id);
         return ResponseEntity.noContent().build();

@@ -5,10 +5,39 @@ import type {
   PatientFormData, MedecinFormData, ConsultationFormData,
   OrdonnanceFormData, DemandeFormData, ResultatFormData,
   PharmacieFormData, DispensationFormData, DashboardStats,
+  AuthUser, UserRole,
 } from '../types';
 
+// ─── Axios instance ──────────────────────────────────────────────────────────
 // All requests go to /api — proxied by Vite to http://localhost:8080/api
-const http = axios.create({ baseURL: '/api' });
+export const http = axios.create({ baseURL: '/api' });
+
+const TOKEN_KEY = 'sd_token';
+
+export const getToken    = (): string | null => localStorage.getItem(TOKEN_KEY);
+export const setToken    = (t: string): void => localStorage.setItem(TOKEN_KEY, t);
+export const clearToken  = (): void          => localStorage.removeItem(TOKEN_KEY);
+
+// Attach JWT to every request
+http.interceptors.request.use(cfg => {
+  const t = getToken();
+  if (t) cfg.headers.Authorization = `Bearer ${t}`;
+  return cfg;
+});
+
+// On 401, drop the token and bounce to login (preserves SPA semantics)
+http.interceptors.response.use(
+  r => r,
+  e => {
+    if (axios.isAxiosError(e) && e.response?.status === 401) {
+      clearToken();
+      if (!window.location.pathname.startsWith('/login')) {
+        window.location.assign('/login');
+      }
+    }
+    return Promise.reject(e);
+  },
+);
 
 // Unwrap axios error message from Spring Boot GlobalExceptionHandler response
 const err = (e: unknown): never => {
@@ -17,6 +46,32 @@ const err = (e: unknown): never => {
     throw new Error(msg);
   }
   throw e;
+};
+
+// ─── Auth ────────────────────────────────────────────────────────────────────
+
+interface AuthBackendUser {
+  id: number; nom: string; prenom: string; email: string;
+  role: UserRole; medecinId?: number; patientId?: number; pharmacieId?: number;
+}
+interface AuthBackendResponse { token: string; user: AuthBackendUser }
+
+export const authApi = {
+  login: (email: string, password: string): Promise<{ token: string; user: AuthUser }> =>
+    http.post<AuthBackendResponse>('/auth/login', { email, password })
+        .then(r => ({ token: r.data.token, user: r.data.user }))
+        .catch(err),
+
+  me: (): Promise<AuthUser> =>
+    http.get<AuthBackendUser>('/auth/me').then(r => r.data).catch(err),
+
+  register: (data: {
+    nom: string; prenom: string; email: string; password: string;
+    role: UserRole; medecinId?: number; patientId?: number; pharmacieId?: number;
+  }): Promise<{ token: string; user: AuthUser }> =>
+    http.post<AuthBackendResponse>('/auth/register', data)
+        .then(r => ({ token: r.data.token, user: r.data.user }))
+        .catch(err),
 };
 
 // ─── Patient ──────────────────────────────────────────────────────────────────
@@ -135,8 +190,8 @@ export const demandeApi = {
     http.post<DemandeAnalyse>('/laboratoire/demandes', data).then(r => r.data).catch(err),
 
   updateStatut: (id: number, statut: string): Promise<DemandeAnalyse> =>
-    http.put<DemandeAnalyse>(`/laboratoire/demandes/${id}/statut`, statut, {
-      headers: { 'Content-Type': 'text/plain' },
+    http.put<DemandeAnalyse>(`/laboratoire/demandes/${id}/statut`, null, {
+      params: { statut },
     }).then(r => r.data).catch(err),
 
   delete: (id: number): Promise<void> =>
@@ -207,29 +262,40 @@ export const dispensationApi = {
 };
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
-// No backend endpoint — computed from parallel real API calls
+// Aggregates from existing endpoints — falls back to 0 if the user's role isn't
+// allowed on a given resource (403/401) so dashboard never blocks login.
+
+const safeCount = async <T>(p: Promise<T[]>): Promise<number> => {
+  try { return (await p).length; } catch { return 0; }
+};
+const safeList = async <T>(p: Promise<T[]>): Promise<T[]> => {
+  try { return await p; } catch { return []; }
+};
 
 export const dashboardApi = {
   getStats: async (): Promise<DashboardStats> => {
-    const [patients, medecins, consultations, ordonnances, demandes, resultats] =
-      await Promise.all([
-        patientApi.getAll(),
-        medecinApi.getAll(),
-        consultationApi.getAll(),
-        ordonnanceApi.getAll(),
-        demandeApi.getAll(),
-        resultatApi.getAll(),
-      ]);
-
     const today = new Date().toISOString().slice(0, 10);
-
+    const [
+      totalPatients, totalMedecins,
+      consultations, ordonnances, demandes, resultats,
+    ] = await Promise.all([
+      safeCount(patientApi.getAll()),
+      safeCount(medecinApi.getAll()),
+      safeList(consultationApi.getAll()),
+      safeList(ordonnanceApi.getAll()),
+      safeList(demandeApi.getAll()),
+      safeList(resultatApi.getAll()),
+    ]);
     return {
-      totalPatients:           patients.length,
-      totalMedecins:           medecins.length,
-      consultationsAujourdhui: consultations.filter(c => c.dateHeure.startsWith(today)).length,
+      totalPatients,
+      totalMedecins,
+      consultationsAujourdhui: consultations.filter(c => c.dateHeure?.startsWith(today)).length,
       ordonnancesActives:      ordonnances.filter(o => o.statut === 'ACTIVE').length,
       demandesEnAttente:       demandes.filter(d => d.statut === 'EN_ATTENTE').length,
       alertesCritiques:        resultats.filter(r => r.alerteCritique).length,
     };
   },
 };
+
+export const isAuthApiCall = (url?: string): boolean =>
+  !!url && url.includes('/auth/');

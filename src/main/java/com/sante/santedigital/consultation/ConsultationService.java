@@ -1,5 +1,6 @@
 package com.sante.santedigital.consultation;
 
+import com.sante.santedigital.shared.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -21,7 +22,7 @@ public class ConsultationService {
     public ConsultationDTO getConsultationById(Long id) {
         return consultationRepository.findById(id)
                 .map(this::toDTO)
-                .orElseThrow(() -> new RuntimeException("Consultation not found"));
+                .orElseThrow(() -> new NotFoundException("Consultation introuvable avec l'id: " + id));
     }
 
     public List<ConsultationDTO> getConsultationsByPatient(Long patientId) {
@@ -44,22 +45,19 @@ public class ConsultationService {
 
     public ConsultationDTO updateConsultation(Long id, ConsultationDTO dto) {
         Consultation existing = consultationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Consultation not found"));
-
+                .orElseThrow(() -> new NotFoundException("Consultation introuvable avec l'id: " + id));
         existing.setPatientId(dto.getPatientId());
         existing.setMedecinId(dto.getMedecinId());
         existing.setDateHeure(dto.getDateHeure());
         existing.setMotif(dto.getMotif());
         existing.setDiagnosticCim10(dto.getDiagnosticCim10());
         existing.setCompteRendu(dto.getCompteRendu());
-
-        Consultation updated = consultationRepository.save(existing);
-        return toDTO(updated);
+        return toDTO(consultationRepository.save(existing));
     }
 
     public void deleteConsultation(Long id) {
         if (!consultationRepository.existsById(id)) {
-            throw new RuntimeException("Consultation not found");
+            throw new NotFoundException("Consultation introuvable avec l'id: " + id);
         }
         consultationRepository.deleteById(id);
     }
@@ -87,4 +85,3 @@ public class ConsultationService {
                 .build();
     }
 }
-

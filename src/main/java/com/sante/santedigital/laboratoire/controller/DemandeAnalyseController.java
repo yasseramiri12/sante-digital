@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/laboratoire/demandes")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('ADMIN','MEDECIN','PATIENT')")
 public class DemandeAnalyseController {
 
     private final DemandeAnalyseService demandeAnalyseService;
@@ -38,16 +40,19 @@ public class DemandeAnalyseController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','MEDECIN')")
     public ResponseEntity<DemandeAnalyseDTO> createDemande(@Valid @RequestBody DemandeAnalyseDTO demandeDTO) {
         return ResponseEntity.status(HttpStatus.CREATED).body(demandeAnalyseService.createDemande(demandeDTO));
     }
 
     @PutMapping("/{id}/statut")
+    @PreAuthorize("hasAnyRole('ADMIN','MEDECIN')")
     public ResponseEntity<DemandeAnalyseDTO> updateDemandeStatut(@PathVariable Long id, @RequestParam String statut) {
         return ResponseEntity.ok(demandeAnalyseService.updateDemandeStatut(id, statut));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteDemande(@PathVariable Long id) {
         demandeAnalyseService.deleteDemande(id);
         return ResponseEntity.noContent().build();

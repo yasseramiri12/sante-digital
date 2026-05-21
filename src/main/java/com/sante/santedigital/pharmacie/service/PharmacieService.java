@@ -6,6 +6,8 @@ import com.sante.santedigital.pharmacie.model.Dispensation;
 import com.sante.santedigital.pharmacie.model.Pharmacie;
 import com.sante.santedigital.pharmacie.repository.DispensationRepository;
 import com.sante.santedigital.pharmacie.repository.PharmacieRepository;
+import com.sante.santedigital.shared.exception.BadRequestException;
+import com.sante.santedigital.shared.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -30,16 +32,16 @@ public class PharmacieService {
 
     public PharmacieDTO getPharmacieById(Long id) {
         Pharmacie pharmacie = pharmacieRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Pharmacie not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Pharmacie introuvable avec l'id: " + id));
         return toPharmacieDTO(pharmacie);
     }
 
     public PharmacieDTO createPharmacie(PharmacieDTO dto) {
         if (pharmacieRepository.existsByEmail(dto.getEmail())) {
-            throw new RuntimeException("Pharmacie with this email already exists");
+            throw new BadRequestException("Une pharmacie avec cet email existe déjà");
         }
         if (pharmacieRepository.existsByNumAutorisation(dto.getNumAutorisation())) {
-            throw new RuntimeException("Pharmacie with this numAutorisation already exists");
+            throw new BadRequestException("Une pharmacie avec ce numéro d'autorisation existe déjà");
         }
         Pharmacie pharmacie = toPharmacieEntity(dto);
         Pharmacie saved = pharmacieRepository.save(pharmacie);
@@ -48,10 +50,10 @@ public class PharmacieService {
 
     public PharmacieDTO updatePharmacie(Long id, PharmacieDTO dto) {
         Pharmacie existing = pharmacieRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Pharmacie not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Pharmacie introuvable avec l'id: " + id));
 
         if (!existing.getEmail().equals(dto.getEmail()) && pharmacieRepository.existsByEmail(dto.getEmail())) {
-            throw new RuntimeException("Pharmacie with this email already exists");
+            throw new BadRequestException("Une pharmacie avec cet email existe déjà");
         }
 
         existing.setNom(dto.getNom());
@@ -65,7 +67,7 @@ public class PharmacieService {
 
     public void deletePharmacie(Long id) {
         if (!pharmacieRepository.existsById(id)) {
-            throw new RuntimeException("Pharmacie not found with id: " + id);
+            throw new NotFoundException("Pharmacie introuvable avec l'id: " + id);
         }
         pharmacieRepository.deleteById(id);
     }
@@ -81,13 +83,13 @@ public class PharmacieService {
 
     public DispensationDTO getDispensationById(Long id) {
         Dispensation dispensation = dispensationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Dispensation not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Dispensation introuvable avec l'id: " + id));
         return toDispensationDTO(dispensation);
     }
 
     public List<DispensationDTO> getDispensationsByPharmacie(Long pharmacieId) {
         if (!pharmacieRepository.existsById(pharmacieId)) {
-            throw new RuntimeException("Pharmacie not found with id: " + pharmacieId);
+            throw new NotFoundException("Pharmacie introuvable avec l'id: " + pharmacieId);
         }
         return dispensationRepository.findByPharmacieId(pharmacieId)
                 .stream()
@@ -97,16 +99,16 @@ public class PharmacieService {
 
     public DispensationDTO getDispensationByOrdonnance(Long ordonnanceId) {
         Dispensation dispensation = dispensationRepository.findByOrdonnanceId(ordonnanceId)
-                .orElseThrow(() -> new RuntimeException("Dispensation not found for ordonnance id: " + ordonnanceId));
+                .orElseThrow(() -> new NotFoundException("Dispensation introuvable pour l'ordonnance id: " + ordonnanceId));
         return toDispensationDTO(dispensation);
     }
 
     public DispensationDTO createDispensation(DispensationDTO dto) {
         if (dispensationRepository.existsByOrdonnanceId(dto.getOrdonnanceId())) {
-            throw new RuntimeException("Ordonnance already dispensed");
+            throw new BadRequestException("Cette ordonnance a déjà été dispensée");
         }
         if (!pharmacieRepository.existsById(dto.getPharmacieId())) {
-            throw new RuntimeException("Pharmacie not found with id: " + dto.getPharmacieId());
+            throw new NotFoundException("Pharmacie introuvable avec l'id: " + dto.getPharmacieId());
         }
 
         Dispensation dispensation = toDispensationEntity(dto);
@@ -116,7 +118,7 @@ public class PharmacieService {
 
     public void deleteDispensation(Long id) {
         if (!dispensationRepository.existsById(id)) {
-            throw new RuntimeException("Dispensation not found with id: " + id);
+            throw new NotFoundException("Dispensation introuvable avec l'id: " + id);
         }
         dispensationRepository.deleteById(id);
     }

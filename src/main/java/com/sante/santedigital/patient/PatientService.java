@@ -1,5 +1,7 @@
 package com.sante.santedigital.patient;
 
+import com.sante.santedigital.shared.exception.BadRequestException;
+import com.sante.santedigital.shared.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,25 +22,25 @@ public class PatientService {
 
     public PatientDTO getPatientById(Long id){
         Patient patient = patientRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Patient not found with id: "+ id));
+                .orElseThrow(() -> new NotFoundException("Patient introuvable avec l'id: " + id));
 
         return toDTO(patient);
     }
 
     public PatientDTO getPatientByNin(String nin){
         Patient patient = patientRepository.findByNin(nin)
-                .orElseThrow(() -> new RuntimeException("Patient not found with nin:" + nin));
+                .orElseThrow(() -> new NotFoundException("Patient introuvable avec le NIN: " + nin));
 
         return toDTO(patient);
     }
 
     public PatientDTO createPatient(PatientDTO patientDTO){
         if(patientRepository.existsByNin(patientDTO.getNin())){
-            throw new RuntimeException("Patient with NIN " + patientDTO.getNin() + " already exists");
+            throw new BadRequestException("Un patient avec le NIN " + patientDTO.getNin() + " existe déjà");
         }
 
         if (patientDTO.getEmail() != null && patientRepository.existsByEmail(patientDTO.getEmail())){
-            throw new RuntimeException("Patient with email " + patientDTO.getEmail() + " already exists");
+            throw new BadRequestException("Un patient avec cet email existe déjà");
         }
 
         Patient patient = toEntity(patientDTO);
@@ -48,7 +50,7 @@ public class PatientService {
 
     public PatientDTO updatePatient(Long id, PatientDTO patientDTO){
         Patient existing = patientRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Patient not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Patient introuvable avec l'id: " + id));
 
         existing.setNom(patientDTO.getNom());
         existing.setPrenom(patientDTO.getPrenom());
@@ -64,7 +66,7 @@ public class PatientService {
 
     public void deletePatient(Long id){
         if (!patientRepository.existsById(id)){
-            throw new RuntimeException("Patient not found with id: " + id);
+            throw new NotFoundException("Patient introuvable avec l'id: " + id);
         }
         patientRepository.deleteById(id);
     }

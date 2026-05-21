@@ -3,6 +3,7 @@ package com.sante.santedigital.laboratoire.service;
 import com.sante.santedigital.laboratoire.dto.ResultatAnalyseDTO;
 import com.sante.santedigital.laboratoire.model.ResultatAnalyse;
 import com.sante.santedigital.laboratoire.repository.ResultatAnalyseRepository;
+import com.sante.santedigital.shared.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -15,44 +16,37 @@ public class ResultatAnalyseService {
 
     private final ResultatAnalyseRepository resultatAnalyseRepository;
 
-    // ==================== GET ALL ====================
     public List<ResultatAnalyseDTO> findAllResultats() {
         return resultatAnalyseRepository.findAll().stream().map(this::toDTO).collect(Collectors.toList());
     }
 
-    // ==================== GET BY ID ====================
     public ResultatAnalyseDTO findResultatById(Long id) {
         return resultatAnalyseRepository.findById(id).map(this::toDTO)
-                .orElseThrow(() -> new RuntimeException("Résultat d'analyse non trouvé avec l'ID : " + id));
+                .orElseThrow(() -> new NotFoundException("Résultat d'analyse introuvable avec l'id: " + id));
     }
 
-    // ==================== GET BY DEMANDE ID ====================
     public ResultatAnalyseDTO findResultatByDemandeId(Long demandeId) {
         return resultatAnalyseRepository.findByDemandeId(demandeId).map(this::toDTO)
-                .orElseThrow(() -> new RuntimeException("Résultat d'analyse non trouvé pour la demande ID : " + demandeId));
+                .orElseThrow(() -> new NotFoundException("Aucun résultat pour la demande id: " + demandeId));
     }
 
-    // ==================== GET BY ALERTE CRITIQUE ====================
     public List<ResultatAnalyseDTO> findResultatsByAlerteCritique(boolean alerteCritique) {
-        return resultatAnalyseRepository.findByAlerteCritique(alerteCritique).stream().map(this::toDTO).collect(Collectors.toList());
+        return resultatAnalyseRepository.findByAlerteCritique(alerteCritique).stream()
+                .map(this::toDTO).collect(Collectors.toList());
     }
 
-    // ==================== CREATE ====================
     public ResultatAnalyseDTO createResultat(ResultatAnalyseDTO resultatDTO) {
         ResultatAnalyse resultat = toEntity(resultatDTO);
-        ResultatAnalyse savedResultat = resultatAnalyseRepository.save(resultat);
-        return toDTO(savedResultat);
+        return toDTO(resultatAnalyseRepository.save(resultat));
     }
 
-    // ==================== DELETE ====================
     public void deleteResultat(Long id) {
         if (!resultatAnalyseRepository.existsById(id)) {
-            throw new RuntimeException("Résultat d'analyse non trouvé avec l'ID : " + id);
+            throw new NotFoundException("Résultat d'analyse introuvable avec l'id: " + id);
         }
         resultatAnalyseRepository.deleteById(id);
     }
 
-    // ==================== MAPPERS ====================
     private ResultatAnalyseDTO toDTO(ResultatAnalyse resultat) {
         return ResultatAnalyseDTO.builder()
                 .resultatId(resultat.getResultatId())
